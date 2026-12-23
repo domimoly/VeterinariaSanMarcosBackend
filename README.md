@@ -18,16 +18,17 @@ Sistema web de la clínica veterinaria: agenda de citas, fichas clínicas, gesti
 
 </div>
 
-**Asignatura:** DSY1104 – Desarrollo FullStack II · Duoc UC · Evaluación Parcial 3 · proyecto en pareja.
+**Asignatura:** DSY1104 – Desarrollo FullStack II · Duoc UC · 2026.
+
+**Equipo:** Dominga Ruiz ([domimoly](https://github.com/domimoly)) y Maximiliano Astudillo.
 
 ## Enlaces
 
 | Qué | Enlace |
 |---|---|
-| Sitio desplegado en AWS | <http://34.203.108.95> |
 | Repositorio del frontend (React) | <https://github.com/domimoly/VeterinariaSanMarcosReact> |
 | Repositorio del backend (este) | <https://github.com/domimoly/VeterinariaSanMarcosBackend> |
-| Swagger de los 7 microservicios | Ver la tabla de [Documentación Swagger](#documentación-swagger--openapi) |
+| Swagger de los 7 microservicios (local) | Ver la tabla de [Documentación Swagger](#documentación-swagger--openapi) |
 
 ## 1. Contexto del proyecto
 
@@ -63,21 +64,23 @@ En Docker y AWS el frontend entra por el puerto 80 y Nginx reenvía cada ruta al
 
 ## Documentación Swagger / OpenAPI
 
-| Microservicio | AWS | Local |
-|---|---|---|
-| `ms-auth` | <http://34.203.108.95:8082/swagger-ui/index.html> | <http://localhost:8082/swagger-ui/index.html> |
-| `ms-servicios` | <http://34.203.108.95:8083/swagger-ui/index.html> | <http://localhost:8083/swagger-ui/index.html> |
-| `ms-mascotas` | <http://34.203.108.95:8084/swagger-ui/index.html> | <http://localhost:8084/swagger-ui/index.html> |
-| `ms-citas` | <http://34.203.108.95:8085/swagger-ui/index.html> | <http://localhost:8085/swagger-ui/index.html> |
-| `ms-fichas` | <http://34.203.108.95:8086/swagger-ui/index.html> | <http://localhost:8086/swagger-ui/index.html> |
-| `ms-productos` | <http://34.203.108.95:8087/swagger-ui/index.html> | <http://localhost:8087/swagger-ui/index.html> |
-| `ms-pedidos` | <http://34.203.108.95:8088/swagger-ui/index.html> | <http://localhost:8088/swagger-ui/index.html> |
+| Microservicio | Dirección |
+|---|---|
+| `ms-auth` | <http://localhost:8082/swagger-ui/index.html> |
+| `ms-servicios` | <http://localhost:8083/swagger-ui/index.html> |
+| `ms-mascotas` | <http://localhost:8084/swagger-ui/index.html> |
+| `ms-citas` | <http://localhost:8085/swagger-ui/index.html> |
+| `ms-fichas` | <http://localhost:8086/swagger-ui/index.html> |
+| `ms-productos` | <http://localhost:8087/swagger-ui/index.html> |
+| `ms-pedidos` | <http://localhost:8088/swagger-ui/index.html> |
+
+En AWS, Swagger no está abierto a internet: se entra por un túnel SSH y se usan estas mismas direcciones (ver [Despliegue en AWS](#despliegue-en-aws)).
 
 Para probar endpoints protegidos: en `ms-auth`, `POST /api/auth/login` entrega el token; con el botón **Authorize** se usa en cualquiera de los 7 Swagger (comparten el mismo secreto JWT).
 
 ## Acceso sin token
 
-Según la regla del caso, **solo `POST /api/auth/login` y `POST /api/auth/registro`** (más Swagger) se pueden usar sin token. Todo lo demás —incluido `/api/auth/perfil`, los pedidos y la edición de productos— responde 401 en JSON sin token válido. La única excepción es **la lectura del catálogo de productos** (`GET /api/productos`), pública porque es una tienda online; comprar sí exige sesión. `PUT /api/productos/stock` es interno (clave `X-Clave-Interna`) y Nginx no lo publica.
+**Solo `POST /api/auth/login` y `POST /api/auth/registro`** (más Swagger) se pueden usar sin token. Todo lo demás —incluido `/api/auth/perfil`, los pedidos y la edición de productos— responde 401 en JSON sin token válido. La única excepción es **la lectura del catálogo de productos** (`GET /api/productos`), pública porque es una tienda online; comprar sí exige sesión. `PUT /api/productos/stock` es interno (clave `X-Clave-Interna`) y Nginx no lo publica.
 
 ## Roles
 
@@ -279,7 +282,7 @@ cp .env.example .env     # completar secretos; .env no se sube a Git
 docker compose up -d --build
 ```
 
-- El contenedor `web` publica el puerto 80. Los microservicios (8082–8088) publican su Swagger según `SWAGGER_BIND` en `.env`: `127.0.0.1` (por defecto) solo desde la propia máquina; `0.0.0.0` para abrirlos a internet, como en el servidor de AWS.
+- El contenedor `web` publica el puerto 80. Los microservicios (8082–8088) publican su Swagger según `SWAGGER_BIND` en `.env`: `127.0.0.1` (por defecto) solo desde la propia máquina. No conviene usar `0.0.0.0`, porque los abre a internet.
 - La base de datos es `mariadb:10.11`. Con MariaDB 11.x el conector MySQL con Hibernate no inicia.
 - `docker/mariadb-init/01-crear-bases.sh` crea las 7 bases y sus usuarios la primera vez.
 - El frontend se toma de `FRONTEND_DIR` (por defecto `../VeterinariaSanMarcosReact`), que debe contener el `Dockerfile` del proyecto React.
@@ -287,12 +290,24 @@ docker compose up -d --build
 
 ## Despliegue en AWS
 
-El sistema está publicado en una instancia **EC2** (t3.large, Ubuntu, 30 GiB) con **Elastic IP**, ejecutando los 9 contenedores del `docker-compose.yml` (MariaDB, 7 microservicios y el frontend con Nginx).
+El sistema se despliega en una instancia **EC2** (t3.large, Ubuntu, 30 GiB) con **Elastic IP**, que ejecuta los 9 contenedores del `docker-compose.yml` (MariaDB, 7 microservicios y el frontend con Nginx). El servidor se enciende solo para demostraciones.
 
-- **Sitio:** <http://34.203.108.95>
-- **Swagger:** `http://34.203.108.95:<puerto>/swagger-ui/index.html`, con los puertos de la tabla de [Documentación Swagger](#documentación-swagger--openapi).
-- **Grupo de seguridad:** 22 (solo la IP del estudiante), 80 y 8082–8088. La base de datos (3306) no se publica.
-- **Secretos:** en el archivo `.env` del servidor, que no se sube a GitHub (`SWAGGER_BIND=0.0.0.0` publica los Swagger).
+| Puerto | Quién puede entrar |
+|---|---|
+| 80 | Todos: es la página y la API que publica Nginx |
+| 22 | Solo la IP del equipo |
+| 8082–8088 | Nadie desde internet: se accede por túnel SSH |
+| 3306 | Nadie: la base de datos solo es visible entre los contenedores |
+
+**Entrar a Swagger por el túnel.** Este comando conecta los puertos del servidor con los del computador y se deja abierto mientras se usa:
+
+```powershell
+ssh -i ruta\de\la\llave.pem -N -L 8082:localhost:8082 -L 8083:localhost:8083 -L 8084:localhost:8084 -L 8085:localhost:8085 -L 8086:localhost:8086 -L 8087:localhost:8087 -L 8088:localhost:8088 ubuntu@IP_DEL_SERVIDOR
+```
+
+Con el túnel abierto, Swagger responde en `http://localhost:8082/swagger-ui/index.html` y en los demás puertos de la tabla de [Documentación Swagger](#documentación-swagger--openapi). Los servicios locales tienen que estar apagados, porque usan los mismos puertos.
+
+- **Secretos:** van en el archivo `.env` del servidor. Ni ese archivo ni la llave `.pem` se suben a GitHub.
 - **Actualizar tras un cambio en GitHub:** `git pull && docker compose up -d --build` (o el nombre de un solo servicio, por ejemplo `ms-productos`).
 
 ## Stack tecnológico
